@@ -167,6 +167,7 @@ async def stream_agent_events(
         "model": resolved_model,
         "mcpEnabled": status.mcp_enabled,
         "readOnlyMode": status.read_only_mode,
+        "availableTools": status.tools,
         "swaggerUrl": decision.product.swagger_url,
     }
 

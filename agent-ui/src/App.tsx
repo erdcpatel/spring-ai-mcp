@@ -47,6 +47,7 @@ interface TraceEvent {
   model?: string;
   mcpEnabled?: boolean;
   readOnlyMode?: boolean | null;
+  availableTools?: string[];
   swaggerUrl?: string;
   toolCallId?: string;
   toolName?: string;
@@ -517,9 +518,9 @@ export default function App() {
                   />
 
                   {activeTurn.routed && (
-                    <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-1.5">
+                    <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-zinc-300">1. Product Routing</span>
+                        <span className="text-xs font-semibold text-zinc-300">1. Product Routing & Tool Discovery</span>
                         <Badge variant={activeTurn.routed.readOnlyMode ? 'info' : 'success'}>
                           {activeTurn.routed.productName} • {activeTurn.routed.readOnlyMode ? 'Read-Only' : 'Read-Write'}
                         </Badge>
@@ -527,6 +528,23 @@ export default function App() {
                       <p className="text-xs text-zinc-400">
                         Strategy: <code className="text-zinc-200">{activeTurn.routed.strategy}</code> — {activeTurn.routed.reason}
                       </p>
+                      {activeTurn.routed.availableTools && activeTurn.routed.availableTools.length > 0 && (
+                        <div className="pt-1 space-y-1">
+                          <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                            Discovered via tools/list ({activeTurn.routed.availableTools.length}) — Highlighted = Selected by Qwen3
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {activeTurn.routed.availableTools.map((toolName) => {
+                              const selected = activeTurn.toolCalls.some((tc) => tc.toolName === toolName);
+                              return (
+                                <Badge key={toolName} variant={selected ? 'success' : 'default'}>
+                                  {toolName}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
