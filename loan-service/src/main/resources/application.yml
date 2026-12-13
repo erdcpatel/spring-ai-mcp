@@ -1,0 +1,13 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: loan-service
+
+batch:
+  product:
+    name: LOAN
+    supported-types:
+      - LOAN_ACCRUAL
+      - LOAN_SYNDICATION_RECON

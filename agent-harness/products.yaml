@@ -1,0 +1,38 @@
+products:
+  - name: BOND
+    display_name: Fixed Income Bond
+    base_url: http://localhost:8081
+    mcp_url: http://localhost:8081/mcp
+    swagger_url: http://localhost:8081/swagger-ui/index.html
+    keywords:
+      - bond
+      - treasury
+      - ust
+      - coupon
+      - yield
+      - euroclear
+      - fedwire
+  - name: CDS
+    display_name: Credit Default Swap (CDS)
+    base_url: http://localhost:8082
+    mcp_url: http://localhost:8082/mcp
+    swagger_url: http://localhost:8082/swagger-ui/index.html
+    keywords:
+      - cds
+      - credit
+      - swap
+      - dtcc
+      - margin
+      - ice
+      - collateral
+  - name: LOAN
+    display_name: Commercial Loan (MCP Disabled)
+    base_url: http://localhost:8083
+    mcp_url: http://localhost:8083/mcp
+    swagger_url: http://localhost:8083/swagger-ui/index.html
+    keywords:
+      - loan
+      - syndication
+      - accrual
+      - revolver
+      - facility

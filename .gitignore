@@ -1,0 +1,23 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Astro / Node
+docs-site/node_modules/
+docs-site/dist/
+docs-site/.astro/
+agent-ui/node_modules/
+agent-ui/dist/
+
+# Python
+agent-harness/.pytest_cache/
+**/__pycache__/
+
+# Archify build receipts & local workdirs
+docs-site/public/diagrams/*.json
+.archify/
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store

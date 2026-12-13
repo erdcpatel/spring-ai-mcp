@@ -1,0 +1,19 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: cds-service
+
+batch:
+  product:
+    name: CDS
+    supported-types:
+      - CDS_MARGIN_CALC
+      - CDS_DTCC_REPORTING
+      - CDS_CREDIT_EVENT_SYNC
+  ai:
+    enabled: ${BATCH_AI_ENABLED:true}
+    allow-writes: ${BATCH_AI_ALLOW_WRITES:false}
+    max-trade-rows: 25
+    instance-id: cds-service-8082

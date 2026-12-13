@@ -1,0 +1,19 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: bond-service
+
+batch:
+  product:
+    name: BOND
+    supported-types:
+      - BOND_EOD_PRICING
+      - BOND_COUPON_RECON
+      - BOND_SETTLEMENT_EXPORT
+  ai:
+    enabled: ${BATCH_AI_ENABLED:true}
+    allow-writes: ${BATCH_AI_ALLOW_WRITES:false}
+    max-trade-rows: 25
+    instance-id: bond-service-8081
