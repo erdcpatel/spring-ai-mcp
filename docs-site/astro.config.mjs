@@ -17,6 +17,7 @@ export default defineConfig({
           items: [
             { label: 'Overview', slug: 'index' },
             { label: 'Core Concepts (MCP, Spring AI, Qwen)', slug: 'getting-started/concepts-for-beginners' },
+            { label: 'Planning & Use-Case Fit Guide', slug: 'getting-started/planning-and-use-case-fit' },
             { label: 'Every Component & Tool Explained', slug: 'architecture/components-and-roles' },
           ],
         },
