@@ -38,6 +38,8 @@ batch:
 
 ## 3. Opt In with `@EnableBatchAi`
 
+> **Important:** Adding `common-batch-ai-starter` to `pom.xml` alone is **not** enough—without `@EnableBatchAi`, `BatchAiEnvironmentPostProcessor` keeps `/mcp` disabled (`404`). See [Dual-Gate & Read/Write Flags](../../architecture/dual-gate-and-flags/) for details.
+
 ```java
 @SpringBootApplication
 @EnableBatchAi
@@ -51,3 +53,21 @@ public class LoanApplication {
 ## 4. Supply Product Data (`BatchDataSeeder`)
 
 Implement `BatchDataSeeder` as a `@Component` (or wire your real persistence layer) so `common-batch-lib` serves product-specific batches and trades.
+
+## 5. Register in `agent-harness` & Verify
+
+Add your service to `agent-harness/products.yaml` so the Python router and `agent-ui` can discover its `/mcp` endpoint and domain keywords:
+
+```yaml
+  - name: LOAN
+    display_name: Commercial Loan
+    base_url: http://localhost:8083
+    mcp_url: http://localhost:8083/mcp
+    swagger_url: http://localhost:8083/swagger-ui/index.html
+    keywords:
+      - loan
+      - syndication
+      - accrual
+```
+
+- If you are enabling MCP on an **existing non-AI service** (such as `loan-service`), also update any integration test that previously asserted `/mcp` returns `404` (e.g., `LoanIntegrationTest`) to verify `200` on `tools/list`.
