@@ -21,3 +21,7 @@ docs-site/public/diagrams/*.json
 .idea/
 *.iml
 .DS_Store
+
+# Local runtime logs & PIDs
+.run-logs/
+.run-pids/

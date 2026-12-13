@@ -23,7 +23,13 @@ A reference multi-module Spring Boot (`4.2.0`) + Java `25` + Spring AI (`2.1.0`)
 ## Quickstart
 
 ```bash
-# 1. Validate & run all tests
+# 1. One-command startup (starts Ollama, Bond, CDS, Loan, Agent Harness, UI & Docs)
+./scripts/start-all.sh
+
+# Stop all services started by start-all.sh
+./scripts/stop-all.sh
+
+# Or run tests manually:
 ./mvnw test
 
 # 2. Verify common-batch-lib has zero Spring AI dependencies
