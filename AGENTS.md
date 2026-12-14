@@ -26,6 +26,13 @@ bond-service (8081) ───────┬──► common-batch-lib (AI-free 
 
 cds-service (8082) ────────┬──► common-batch-lib (AI-free core)
                            └──► common-batch-ai-starter (optional / toggled)
+
+loan-service (8083) ───────────► common-batch-lib (AI-free core; no starter)
+
+common-ops-mcp (8084) ─────────► Python FastMCP Stateless HTTP (/mcp; cross-product SLA & calendar)
+
+agent-harness (8000) ──────────► 3-tier Router (explicit -> keyword -> Qwen3)
+                                  └── binds Common MCP (:8084) + routed Product MCP (:8081/:8082)
 ```
 
 ### Hard Architectural Guardrails
@@ -40,6 +47,13 @@ cds-service (8082) ────────┬──► common-batch-lib (AI-fre
    - Include `productName` (from `batch.product.name`) and `instanceId` so an AI agent talking to 15–20 instances always knows which service answered.
 5. **Write tools are opt-in.**
    - Read-only by default (`batch.ai.allow-writes=false`). Any mutating `@McpTool` belongs in `BatchWriteMcpTools`, guarded by `@ConditionalOnProperty(prefix = "batch.ai", name = "allow-writes", havingValue = "true")`.
+
+### Engineering & Learning Principles (No Hacks)
+
+The goal of this repository is to demonstrate **production-grade MCP and agent engineering**—never take shortcuts that defeat the architecture:
+- **No brittle keyword/phrase hacks:** Keep Tier 2 deterministic matching strictly to product codes and batch-ID prefixes; delegate ambiguous or cross-product classification (`ALL`) to the Tier 3 `llm-router` (`Qwen3`).
+- **No REST workarounds where MCP primitives exist:** Query `resources/read` (`batch://service/overview`) for live service capabilities on MCP-enabled services, reserving REST fallback strictly for non-MCP services (`loan-service`).
+- **No hardcoded client-side runbooks:** Own operational prompts on the MCP servers (`@McpPrompt` in `common-batch-ai-starter`, `@mcp.prompt()` in `common-ops-mcp`) and resolve them via `prompts/list` + `prompts/get`.
 
 ---
 

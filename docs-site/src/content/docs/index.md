@@ -21,5 +21,5 @@ hero:
    - **Compile-time gate:** `@EnableBatchAi`
    - **Runtime kill-switch:** `batch.ai.enabled=true|false`
    - **Prod Read-Only Gate:** `batch.ai.allow-writes=false` omits mutating tools (`trigger_batch`) in Production while Dev/UAT can enable them.
-4. **Multi-Product Isolation:** `bond-service` (`8081`, `BOND`, Read-Only), `cds-service` (`8082`, `CDS`, MCP Enabled), and `loan-service` (`8083`, `LOAN`, MCP Disabled) run side by side, each scoped by `batch.product.name`.
-5. **Local Agent Harness & UI (`agent-harness` + `agent-ui`):** Python FastAPI + PydanticAI harness powered by local **Ollama (`qwen3:8b`)** with two-stage product routing, `pytest` golden evals, and a **shadcn/ui** chat + live MCP trace inspector.
+4. **Multi-Product Isolation + Shared Common MCP:** `bond-service` (`8081`, `BOND`, Read-Only), `cds-service` (`8082`, `CDS`, MCP Enabled), and `loan-service` (`8083`, `LOAN`, MCP Disabled) run alongside **`common-ops-mcp`** (`8084`, Python FastMCP Stateless HTTP for cross-product market calendar, SLA thresholds, and platform capabilities).
+5. **Local Agent Harness & Clickable Workflow UI (`agent-harness` + `agent-ui`):** Python FastAPI + PydanticAI harness powered by local **Ollama (`qwen3:8b`)** with a **3-tier product router** (`explicit` → `keyword` → `Qwen3` LLM classifier), binding Common MCP + routed Product MCP, `pytest` golden evals, and a **shadcn/ui** chat + clickable multi-branch **Execution Workflow Graph** & **Node Inspector**.

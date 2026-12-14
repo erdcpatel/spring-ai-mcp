@@ -54,9 +54,19 @@ BATCH_AI_ALLOW_WRITES=true ./mvnw -pl cds-service -am spring-boot:run
 ./mvnw -pl loan-service -am spring-boot:run
 ```
 
-## 4. Run the Local Agent Harness (`8000`) & shadcn/ui (`5173`)
+## 4. Run Common Ops MCP (`8084`), Agent Harness (`8000`) & shadcn/ui (`5173`)
 
-**Terminal 3 — Python Agent Harness (PydanticAI + Ollama `qwen3:8b`):**
+Or run everything at once with `./scripts/start-all.sh` (and stop with `./scripts/stop-all.sh`). To run the Python and UI layers manually:
+
+**Terminal 3 — Common Ops MCP (`8084`, shared cross-product tools):**
+
+```bash
+cd common-ops-mcp
+python server.py
+# Exposes Stateless HTTP MCP at http://localhost:8084/mcp
+```
+
+**Terminal 4 — Python Agent Harness (PydanticAI + Ollama `qwen3:8b`):**
 
 ```bash
 ollama serve
@@ -66,7 +76,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-**Terminal 4 — shadcn/ui Operator Console:**
+**Terminal 5 — shadcn/ui Operator Console:**
 
 ```bash
 cd agent-ui

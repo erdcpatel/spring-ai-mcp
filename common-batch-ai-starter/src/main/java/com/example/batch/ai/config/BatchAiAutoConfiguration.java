@@ -1,6 +1,7 @@
 package com.example.batch.ai.config;
 
 import com.example.batch.ai.annotation.EnableBatchAi;
+import com.example.batch.ai.mcp.BatchMcpPrompts;
 import com.example.batch.ai.mcp.BatchMcpResources;
 import com.example.batch.ai.mcp.BatchReadMcpTools;
 import com.example.batch.ai.mcp.BatchWriteMcpTools;
@@ -16,7 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Registers Stateless MCP tools and resources when @EnableBatchAi is present
+ * Registers Stateless MCP tools, resources, and prompts when @EnableBatchAi is present
  * and batch.ai.enabled=true.
  */
 @Configuration(proxyBeanMethods = false)
@@ -43,6 +44,14 @@ public class BatchAiAutoConfiguration {
             BatchProperties batchProperties,
             BatchAiProperties aiProperties) {
         return new BatchMcpResources(batchService, batchProperties, aiProperties);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public BatchMcpPrompts batchMcpPrompts(
+            BatchProperties batchProperties,
+            BatchAiProperties aiProperties) {
+        return new BatchMcpPrompts(batchProperties, aiProperties);
     }
 
     @Bean

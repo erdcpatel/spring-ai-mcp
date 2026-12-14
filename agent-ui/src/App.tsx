@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { WorkflowGraph } from '@/components/WorkflowGraph';
+import { WorkflowGraph, type SelectedServerInfo } from '@/components/WorkflowGraph';
+import {
+  FullWorkflowCanvas,
+  type PromptLoadedInfo,
+  type ResourceReadInfo,
+} from '@/components/FullWorkflowCanvas';
 import {
   Activity,
+  BookOpen,
   Bot,
   CheckCircle2,
   ExternalLink,
   FlaskConical,
+  GitBranch,
   Loader2,
   Play,
   RefreshCw,
@@ -44,18 +51,30 @@ interface TraceEvent {
   displayName?: string;
   strategy?: string;
   reason?: string;
+  routerPrompt?: string;
+  routerReason?: string;
   model?: string;
   mcpEnabled?: boolean;
   readOnlyMode?: boolean | null;
   availableTools?: string[];
+  selectedServers?: SelectedServerInfo[];
   swaggerUrl?: string;
   toolCallId?: string;
   toolName?: string;
   args?: unknown;
   result?: unknown;
+  resourcesRead?: ResourceReadInfo[];
+  promptsLoaded?: PromptLoadedInfo[];
   content?: string;
   message?: string;
   durationMs?: number;
+}
+
+interface ServerPromptItem {
+  server: string;
+  name: string;
+  description?: string;
+  text?: string;
 }
 
 interface ChatTurn {
@@ -64,6 +83,8 @@ interface ChatTurn {
   answer: string;
   loading: boolean;
   routed?: TraceEvent;
+  resourcesRead?: ResourceReadInfo[];
+  promptsLoaded?: PromptLoadedInfo[];
   toolCalls: TraceEvent[];
   toolResults: TraceEvent[];
   error?: string;
@@ -102,6 +123,7 @@ const PROMPT_CATEGORIES: Array<{
     label: 'Failure Diagnostics',
     items: [
       { label: 'Bond Yield Curve (004)', product: 'AUTO', prompt: 'Investigate BOND-BATCH-2026-004 failure: give me the error code, grouped failure reasons, and sample failed trades.' },
+      { label: 'Bond Failure + Market SLA', product: 'AUTO', prompt: "Why did BOND-BATCH-2026-004 fail and what is today's EOD market SLA cutoff?" },
       { label: 'CDS DTCC Schema (102)', product: 'AUTO', prompt: 'Why did CDS-BATCH-2026-102 fail? Show the error code and sample failed trades.' },
       { label: 'CDS ICE Timeout (103)', product: 'CDS', prompt: 'List all failed or partial-failure batches on CDS service and explain the ICE timeout.' },
     ],
@@ -131,7 +153,8 @@ export default function App() {
   const [selectedModel, setSelectedModel] = useState<string>('qwen3:8b');
   const [selectedProduct, setSelectedProduct] = useState<string>('AUTO');
   const [activeCategory, setActiveCategory] = useState<PromptCategory>('failures');
-  const [activeTab, setActiveTab] = useState<'chat' | 'evals'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'workflow' | 'evals'>('chat');
+  const [serverPrompts, setServerPrompts] = useState<ServerPromptItem[]>([]);
 
   const [prompt, setPrompt] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -144,9 +167,10 @@ export default function App() {
 
   const refreshMetadata = async () => {
     try {
-      const [prodRes, modRes] = await Promise.all([
+      const [prodRes, modRes, promptsRes] = await Promise.all([
         fetch('/api/products'),
         fetch('/api/models'),
+        fetch('/api/prompts'),
       ]);
       if (prodRes.ok) {
         setProducts(await prodRes.json());
@@ -155,6 +179,9 @@ export default function App() {
         const modData = await modRes.json();
         setModels(modData.models || ['qwen3:8b']);
         if (modData.defaultModel) setSelectedModel(modData.defaultModel);
+      }
+      if (promptsRes.ok) {
+        setServerPrompts(await promptsRes.json());
       }
     } catch {
       // Ignore transient startup errors
@@ -219,6 +246,13 @@ export default function App() {
               prev.map((turn) => {
                 if (turn.id !== turnId) return turn;
                 if (event.type === 'routed') return { ...turn, routed: event };
+                if (event.type === 'context_loaded') {
+                  return {
+                    ...turn,
+                    resourcesRead: event.resourcesRead || [],
+                    promptsLoaded: event.promptsLoaded || [],
+                  };
+                }
                 if (event.type === 'tool_call') return { ...turn, toolCalls: [...turn.toolCalls, event] };
                 if (event.type === 'tool_result') return { ...turn, toolResults: [...turn.toolResults, event] };
                 if (event.type === 'answer') return { ...turn, answer: event.content || '' };
@@ -318,7 +352,7 @@ export default function App() {
             aria-label="Select Product"
             value={selectedProduct}
             onChange={(e) => setSelectedProduct(e.target.value)}
-            className="h-9 whitespace-nowrap rounded-md border border-zinc-700 bg-zinc-950 px-2.5 text-xs text-zinc-100"
+            className="h-8 py-1 leading-tight whitespace-nowrap rounded-md border border-zinc-700 bg-zinc-950 px-2.5 text-xs text-zinc-100"
           >
             <option value="AUTO">Route: Auto</option>
             {products.map((p) => (
@@ -332,7 +366,7 @@ export default function App() {
             aria-label="Select Ollama Model"
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
-            className="h-9 whitespace-nowrap rounded-md border border-zinc-700 bg-zinc-950 px-2.5 text-xs text-zinc-100"
+            className="h-8 py-1 leading-tight whitespace-nowrap rounded-md border border-zinc-700 bg-zinc-950 px-2.5 text-xs text-zinc-100"
           >
             {models.map((m) => (
               <option key={m} value={m}>
@@ -349,6 +383,14 @@ export default function App() {
               }`}
             >
               Agent Chat & Trace
+            </button>
+            <button
+              onClick={() => setActiveTab('workflow')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeTab === 'workflow' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <GitBranch className="h-3.5 w-3.5 text-cyan-400" /> Workflow Graph
             </button>
             <button
               onClick={() => setActiveTab('evals')}
@@ -406,6 +448,24 @@ export default function App() {
                   </button>
                 ))}
               </div>
+              {serverPrompts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-zinc-800/60">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-300/90 font-medium mr-1">
+                    <BookOpen className="h-3 w-3" /> Server MCP Prompts:
+                  </span>
+                  {serverPrompts.map((sp) => (
+                    <button
+                      key={`${sp.server}-${sp.name}`}
+                      disabled={isStreaming}
+                      title={sp.description || sp.text || sp.name}
+                      onClick={() => setPrompt(sp.text || sp.description || sp.name)}
+                      className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-200 hover:border-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {sp.server}: {sp.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Messages */}
@@ -495,11 +555,22 @@ export default function App() {
 
           {/* Right: Live MCP Trace Inspector */}
           <Card className="lg:col-span-5 flex flex-col h-full min-h-0">
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <Terminal className="h-4 w-4 text-cyan-400" />
                 Live MCP Trace Inspector
               </CardTitle>
+              {activeTurn && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveTab('workflow')}
+                  className="h-7 px-2.5 text-[11px] border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
+                >
+                  <GitBranch className="h-3.5 w-3.5" />
+                  Open Full Workflow Graph
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="flex-1 overflow-y-auto space-y-4">
               {!activeTurn ? (
@@ -509,10 +580,13 @@ export default function App() {
               ) : (
                 <>
                   <WorkflowGraph
+                    turnId={activeTurn.id}
+                    prompt={activeTurn.prompt}
                     loading={activeTurn.loading}
                     routed={activeTurn.routed}
                     toolCalls={activeTurn.toolCalls}
                     toolResults={activeTurn.toolResults}
+                    answer={activeTurn.answer}
                     hasAnswer={Boolean(activeTurn.answer)}
                     durationMs={activeTurn.durationMs}
                   />
@@ -522,29 +596,80 @@ export default function App() {
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-zinc-300">1. Product Routing & Tool Discovery</span>
                         <Badge variant={activeTurn.routed.readOnlyMode ? 'info' : 'success'}>
-                          {activeTurn.routed.productName} • {activeTurn.routed.readOnlyMode ? 'Read-Only' : 'Read-Write'}
+                          {activeTurn.routed.selectedServers && activeTurn.routed.selectedServers.length > 0
+                            ? activeTurn.routed.selectedServers.map((s) => s.name).join(' + ')
+                            : activeTurn.routed.productName}{' '}
+                          • {activeTurn.routed.readOnlyMode ? 'Read-Only' : 'Read-Write'}
                         </Badge>
                       </div>
                       <p className="text-xs text-zinc-400">
-                        Strategy: <code className="text-zinc-200">{activeTurn.routed.strategy}</code> — {activeTurn.routed.reason}
+                        Strategy: <code className="text-zinc-200">{activeTurn.routed.strategy}</code> —{' '}
+                        {activeTurn.routed.routerReason || activeTurn.routed.reason}
                       </p>
-                      {activeTurn.routed.availableTools && activeTurn.routed.availableTools.length > 0 && (
-                        <div className="pt-1 space-y-1">
+                      {activeTurn.routed.selectedServers && activeTurn.routed.selectedServers.length > 0 ? (
+                        <div className="pt-1 space-y-2">
                           <span className="text-[11px] uppercase tracking-wider text-zinc-500">
-                            Discovered via tools/list ({activeTurn.routed.availableTools.length}) — Highlighted = Selected by Qwen3
+                            Discovered via tools/list ({activeTurn.routed.selectedServers.map((s) => s.name).join(' + ')}) — Highlighted = Selected by Qwen3
                           </span>
-                          <div className="flex flex-wrap gap-1">
-                            {activeTurn.routed.availableTools.map((toolName) => {
-                              const selected = activeTurn.toolCalls.some((tc) => tc.toolName === toolName);
-                              return (
-                                <Badge key={toolName} variant={selected ? 'success' : 'default'}>
-                                  {toolName}
-                                </Badge>
-                              );
-                            })}
-                          </div>
+                          {activeTurn.routed.selectedServers.map((srv) => (
+                            <div key={srv.name} className="space-y-1">
+                              <div className="flex items-center gap-2 text-[11px] text-zinc-400">
+                                <span className="font-semibold text-zinc-200">{srv.name}</span>
+                                {srv.role && <span>({srv.role})</span>}
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {(srv.availableTools || []).map((toolName) => {
+                                  const selected = activeTurn.toolCalls.some((tc) => tc.toolName === toolName);
+                                  return (
+                                    <Badge key={`${srv.name}-${toolName}`} variant={selected ? 'success' : 'default'}>
+                                      {toolName}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
                         </div>
+                      ) : (
+                        activeTurn.routed.availableTools &&
+                        activeTurn.routed.availableTools.length > 0 && (
+                          <div className="pt-1 space-y-1">
+                            <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                              Discovered via tools/list ({activeTurn.routed.availableTools.length}) — Highlighted = Selected by Qwen3
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {activeTurn.routed.availableTools.map((toolName) => {
+                                const selected = activeTurn.toolCalls.some((tc) => tc.toolName === toolName);
+                                return (
+                                  <Badge key={toolName} variant={selected ? 'success' : 'default'}>
+                                    {toolName}
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )
                       )}
+                    </div>
+                  )}
+
+                  {((activeTurn.resourcesRead && activeTurn.resourcesRead.length > 0) ||
+                    (activeTurn.promptsLoaded && activeTurn.promptsLoaded.length > 0)) && (
+                    <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <Badge variant="info">
+                          Resources Read: {activeTurn.resourcesRead?.length ?? 0}
+                        </Badge>
+                        <Badge variant="warning">
+                          MCP Prompts Loaded: {activeTurn.promptsLoaded?.length ?? 0}
+                        </Badge>
+                      </div>
+                      <button
+                        onClick={() => setActiveTab('workflow')}
+                        className="text-[11px] text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                      >
+                        Inspect payloads in Workflow Graph →
+                      </button>
                     </div>
                   )}
 
@@ -599,6 +724,26 @@ export default function App() {
               )}
             </CardContent>
           </Card>
+        </main>
+      ) : activeTab === 'workflow' ? (
+        <main className="flex-1 min-h-0 p-3 max-w-[1600px] w-full mx-auto flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-cyan-400" />
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Full-Width Execution Workflow Graph &amp; MCP Context Inspector
+              </h2>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setActiveTab('chat')}>
+              Back to Chat
+            </Button>
+          </div>
+          <div className="flex-1 min-h-0">
+            <FullWorkflowCanvas
+              turn={activeTurn}
+              renderSummary={(payload) => <HumanReadableMcpSummary payload={payload} />}
+            />
+          </div>
         </main>
       ) : (
         /* Golden Evals Tab */

@@ -12,8 +12,9 @@ description: Complete inventory of every module, service, tool, and technology i
 | **`bond-service`** | `8081` | Spring Boot + `common-batch-lib` + `common-batch-ai-starter` | **Prod Read-Only simulation (`BOND`).** `@EnableBatchAi` is present, `allow-writes=false`. Exposes 6 read-only MCP tools + `batch://service/overview` + Swagger UI. |
 | **`cds-service`** | `8082` | Spring Boot + `common-batch-lib` + `common-batch-ai-starter` | **Dev/UAT Read-Write simulation (`CDS`).** `@EnableBatchAi` is present; when `BATCH_AI_ALLOW_WRITES=true`, exposes all 7 tools including `trigger_batch`. |
 | **`loan-service`** | `8083` | Spring Boot + `common-batch-lib` **only** | **Non-AI service proof (`LOAN`).** Omits `common-batch-ai-starter` and `@EnableBatchAi`. REST and Swagger UI work normally; `/mcp` returns `404`. |
-| **`agent-harness`** | `8000` | Python 3.13, FastAPI, PydanticAI, `pytest` | **AI Orchestrator & Eval Runner.** Discovers live services, routes queries to `BOND`/`CDS`/`LOAN` before binding tools, runs `qwen3:8b` via Ollama, streams SSE events, and runs golden evals. |
-| **`agent-ui`** | `5173` | React 19, Vite, TypeScript, Tailwind, shadcn/ui | **Operator & Validation Console.** Chat interface, quick scenario chips, live **Execution Workflow Graph**, **MCP Trace Inspector**, and **Golden Evals** dashboard. |
+| **`common-ops-mcp`** | `8084` | Python 3.13, FastMCP (Stateless HTTP) | **Shared cross-product MCP server (`COMMON`).** Exposes 3 tools (`get_market_calendar`, `get_sla_thresholds`, `list_platform_capabilities`), 3 `ops://` MCP Resources, and `cross_product_triage_prompt` at `/mcp`. |
+| **`agent-harness`** | `8000` | Python 3.13, FastAPI, PydanticAI, `pytest` | **AI Orchestrator & 3-Tier Router.** Runs `explicit` → `keyword` → `Qwen3` LLM classifier, binds Common MCP (`:8084`) + routed Product MCP (`:8081`/`:8082`), streams SSE trace events (`routed`, `context_loaded`, `tool_call`, `tool_result`, `answer`), exposes `GET /api/prompts`, and runs golden evals. |
+| **`agent-ui`** | `5173` | React 19, Vite, TypeScript, Tailwind, shadcn/ui, `@xyflow/react` | **Operator & Validation Console.** Chat interface, quick scenario chips, Server MCP Prompts bar, compact **Live MCP Trace Inspector** side panel, full-width interactive **Workflow Graph** tab with **Node Inspector**, and **Golden Evals** dashboard. |
 | **`docs-site`** | `4321` | Astro 5, Starlight, Pagefind, Archify | **Learning Portal.** Markdown guides, full-text search, and standalone interactive Archify HTML architecture/sequence diagrams (GitHub Pages ready). |
 
 ---
@@ -26,7 +27,8 @@ description: Complete inventory of every module, service, tool, and technology i
 | **`BatchAiEnvironmentPostProcessor`** | Bridges `@EnableBatchAi` + `batch.ai.enabled` to `spring.ai.mcp.server.enabled` and sets `STATELESS` + `SYNC` defaults. |
 | **`BatchReadMcpTools`** | 6 read-only `@McpTool`s (`get_batch_status`, `list_batches`, `list_failed_batches`, `investigate_batch_failure`, `get_trade_data_summary`, `get_result_summary`), marked with `readOnlyHint = true, destructiveHint = false`. |
 | **`BatchWriteMcpTools`** | Mutating `@McpTool` (`trigger_batch`), registered **only** when `batch.ai.allow-writes=true`. |
-| **`BatchMcpResources`** | Read-only `@McpResource` (`batch://service/overview`) returning product metadata and live status counts. |
+| **`BatchMcpResources`** | Read-only `@McpResource`s (`batch://service/overview`, `batch://batches/failed`, `batch://batches/{batchId}/summary`) returning live product & batch snapshots via `resources/read`. |
+| **`BatchMcpPrompts`** | Server-owned `@McpPrompt` runbook templates (`investigate_failure_runbook`, `batch_status_check`) fetched via `prompts/list` + `prompts/get`. |
 | **`ScopedMcpResponse<T>`** | Standard JSON envelope wrapping every MCP response with `productName`, `instanceId`, `readOnlyMode`, `data`, and structured `error`. |
 
 ---

@@ -14,6 +14,7 @@ for pid_file in "$PID_DIR"/*.pid; do
   name="$(basename "$pid_file" .pid)"
   pid="$(cat "$pid_file")"
   if kill -0 "$pid" 2>/dev/null; then
+    pkill -TERM -P "$pid" 2>/dev/null || true
     kill "$pid" 2>/dev/null || true
     echo "Stopped $name (PID $pid)"
   else

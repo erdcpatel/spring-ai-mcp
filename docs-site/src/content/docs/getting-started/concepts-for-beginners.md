@@ -42,9 +42,18 @@ MCP defines three server primitives. Here is what each one does and what plays t
 
 | MCP Primitive | Purpose in MCP | What Plays This Role Here | Status in PoC |
 | :--- | :--- | :--- | :--- |
-| **Tools** (`@McpTool`) | **Actions & Queries** the AI model can invoke (like API functions) | `BatchReadMcpTools` (6 read tools) & `BatchWriteMcpTools` (`trigger_batch`) in `common-batch-ai-starter` | **Active** (`tools/list`, `tools/call`) |
-| **Resources** (`@McpResource`) | **Read-only context/data** addressable by URI | `BatchMcpResources` (`batch://service/overview`) returning product metadata & live job counts | **Active** (`resources/list`, `resources/read`) |
-| **Prompts** (`@McpPrompt`) | **Reusable prompt templates** exposed by the server | Currently handled client-side in `agent-harness` (`SYSTEM_PROMPT_TEMPLATE`) & `agent-ui` (`QUICK_PROMPTS`) | **Optional Future** (`@McpPrompt` can be added in `common-batch-ai-starter` if servers should own ops runbook templates) |
+| **Tools** (`@McpTool` / `@mcp.tool`) | **Actions & Queries** the AI model can invoke (like API functions) | `BatchReadMcpTools` (6 read tools) & `BatchWriteMcpTools` (`trigger_batch`) in `common-batch-ai-starter`, plus 3 shared tools in `common-ops-mcp` | **Active** (`tools/list`, `tools/call`) |
+| **Resources** (`@McpResource` / `@mcp.resource`) | **Read-only context/data** addressable by URI | `BatchMcpResources` (`batch://service/overview`, `batch://batches/failed`, `batch://batches/{batchId}/summary`) & `common-ops-mcp` (`ops://calendar/today`, `ops://sla/thresholds`, `ops://platform/capabilities`) | **Active** (`resources/list`, `resources/read`) |
+| **Prompts** (`@McpPrompt` / `@mcp.prompt`) | **Reusable prompt templates** exposed by the server | `BatchMcpPrompts` (`investigate_failure_runbook`, `batch_status_check`) in `common-batch-ai-starter` & `cross_product_triage_prompt` in `common-ops-mcp` | **Active** (`prompts/list`, `prompts/get`) |
+
+### Where Do Resources, Prompts, Tools, and Agent Skills Belong?
+
+A common question when designing an MCP platform is where each kind of knowledge should live:
+
+- **MCP Resources (`@McpResource` / `@mcp.resource`):** Live, read-only, URI-addressable context owned by the backend service (`batch://service/overview`, `batch://batches/failed`, `ops://calendar/today`, `ops://sla/thresholds`). The harness reads them via `resources/read` to ground the LLM in current state before it picks a tool.
+- **MCP Prompts (`@McpPrompt` / `@mcp.prompt`):** Server-owned operational runbooks (`investigate_failure_runbook`, `cross_product_triage_prompt`). Because each service owns its own runbook, updating triage instructions does not require redeploying `agent-harness` or `agent-ui`.
+- **MCP Tools (`@McpTool` / `@mcp.tool`):** Parameterized actions and queries (`tools/list`, `tools/call`), with mutating tools gated behind `batch.ai.allow-writes=true`.
+- **Agent Skills (`.agents/skills/...`):** Repository-level engineering guides for *coding agents* working on the codebase (like how to onboard a new product service)—never used to store runtime business state or prod runbooks.
 
 ---
 
@@ -64,21 +73,39 @@ MCP defines three server primitives. Here is what each one does and what plays t
 
 ---
 
-## 5. What Is PydanticAI's Role (`agent-harness`)?
+## 5. Who Decides Which MCP Server to Use? (The 3-Tier Router + Common MCP)
 
-An LLM like Qwen3 cannot call HTTP `/mcp` endpoints by itself—it only generates text or JSON tool-call requests. **PydanticAI** (in Python `agent-harness`) is the **orchestrator** that:
-1. Connects to your Java services via MCP (`MCPToolset`).
-2. Sends the user's question + the available MCP tool schemas to Ollama (`qwen3:8b`).
-3. Executes the tool call against `http://localhost:8081/mcp` (or `8082/mcp`) when Qwen3 requests it.
-4. **Validates** tool arguments against the schema—if a local 8B model makes a typo, PydanticAI automatically feeds the validation error back to Qwen3 to self-correct.
-5. Streams every step (routing, tool calls, tool responses, final answer) to the UI.
+In a real enterprise with 15–20 product services, you **never** dump 140+ tools into a small local LLM at once. Instead, `agent-harness` runs a **3-tier Router** before binding any MCP tools:
+
+1. **Tier 1 — `explicit`:** If you pick a specific product (`BOND`, `CDS`, `LOAN`) in the UI dropdown, the router uses it immediately.
+2. **Tier 2 — `keyword`:** If the selector is `AUTO`, a deterministic Python matcher scores product names, batch IDs (e.g., `BOND-BATCH-2026-004`), and domain keywords (`yield curve`, `spread`, `credit`). Zero LLM latency!
+3. **Tier 3 — `llm-router` (Qwen3 classifier):** If no unique keyword matches (an ambiguous query), `agent-harness` asks `qwen3:8b` (`temperature=0.0`) to classify the query to the right product code.
+
+### Common MCP + Product-Specific MCPs
+Once routed, `agent-harness` binds **two** MCP servers together (when available):
+- **Common Ops MCP (`common-ops-mcp` on `:8084`):** Shared cross-product tools (`get_market_calendar`, `get_sla_thresholds`, `list_platform_capabilities`) that apply to every desk.
+- **Product-Specific MCP (`BOND :8081`, `CDS :8082`, or `LOAN :8083`):** Product-scoped batch, trade, and result tools.
+
+That means a single question like *"Why did BOND-BATCH-2026-004 fail and what is today's EOD market SLA cutoff?"* seamlessly calls both `bond-service` (`:8081/mcp`) and `common-ops-mcp` (`:8084/mcp`).
 
 ---
 
-## 6. What Is `agent-ui` (React + shadcn/ui)?
+## 6. What Is PydanticAI's Role (`agent-harness`)?
+
+An LLM like Qwen3 cannot call HTTP `/mcp` endpoints by itself—it only generates text or JSON tool-call requests. **PydanticAI** (in Python `agent-harness`) is the **orchestrator** that:
+1. Runs the 3-tier router (`explicit` → `keyword` → `llm-router`).
+2. Connects to **Common MCP** (`:8084/mcp`, when up) **+** the routed **Product MCP** (`:8081/mcp` or `:8082/mcp`) via `MCPToolset`.
+3. Sends the user's question + the bound MCP tool schemas to Ollama (`qwen3:8b`).
+4. Executes each tool call against the appropriate `/mcp` server when Qwen3 requests it.
+5. **Validates** tool arguments against the schema—if a local 8B model makes a typo, PydanticAI automatically feeds the validation error back to Qwen3 to self-correct.
+6. Streams every step (routing strategy, `selectedServers`, tool calls, tool responses, final answer) to the UI via SSE.
+
+---
+
+## 7. What Is `agent-ui` (React + shadcn/ui)?
 
 **`agent-ui`** is the web console (`http://localhost:5173/`) built with **React**, **Tailwind CSS**, and **shadcn/ui** components. It lets newcomers and operators:
-- Chat with the local Qwen3 agent and run one-click **Golden Scenarios**.
-- Watch the live **Execution Workflow Graph** (`Query → Router → Qwen3 → MCP Tool → Answer`).
-- Inspect the exact **ScopedMcpResponse** JSON returned by each Java service.
+- Chat with the local Qwen3 agent, run one-click **Golden Scenarios** (including **Bond Failure + Market SLA** for Common + Product MCP), or launch **Server MCP Prompts** fetched dynamically from `/api/prompts`.
+- Open the full-width interactive **Workflow Graph** tab (`@xyflow/react` `13.1.0`) with **Flow Showcase** presets (including a **3-LLM Calls** showcase), **Expand All / Collapse All** sub-flow stage groups (`parentId` + `extent: 'parent'`), per-node inline expand (`<NodeToolbar>` + chevron), and **Expand Full Screen** (`Esc` to exit).
+- Watch every LLM invocation as its own node (**`LLM #1` `Qwen3 (Route MCP)`** → **`LLM #2` `Qwen3 Turn 1 (Select)`** → **MCP Tool Calls** → **`LLM #3` `Qwen3 Turn 2 → Answer`**) alongside **`MCP Resources & Prompts`**, and click any node to inspect its payloads in the **Node Inspector**.
 - Run the automated **Golden Evals** regression suite from the browser.

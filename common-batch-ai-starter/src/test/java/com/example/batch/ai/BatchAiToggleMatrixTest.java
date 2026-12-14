@@ -1,6 +1,7 @@
 package com.example.batch.ai;
 
 import com.example.batch.ai.annotation.EnableBatchAi;
+import com.example.batch.ai.mcp.BatchMcpPrompts;
 import com.example.batch.ai.mcp.BatchMcpResources;
 import com.example.batch.ai.mcp.BatchReadMcpTools;
 import com.example.batch.ai.mcp.BatchWriteMcpTools;
@@ -36,6 +37,7 @@ class BatchAiToggleMatrixTest {
             assertThat(ctx.getBeansOfType(BatchReadMcpTools.class)).isEmpty();
             assertThat(ctx.getBeansOfType(BatchWriteMcpTools.class)).isEmpty();
             assertThat(ctx.getBeansOfType(BatchMcpResources.class)).isEmpty();
+            assertThat(ctx.getBeansOfType(BatchMcpPrompts.class)).isEmpty();
             assertThat(ctx.getEnvironment().getProperty("spring.ai.mcp.server.enabled")).isEqualTo("false");
         }
     }
@@ -52,6 +54,7 @@ class BatchAiToggleMatrixTest {
             assertThat(ctx.getBeansOfType(BatchReadMcpTools.class)).isEmpty();
             assertThat(ctx.getBeansOfType(BatchWriteMcpTools.class)).isEmpty();
             assertThat(ctx.getBeansOfType(BatchMcpResources.class)).isEmpty();
+            assertThat(ctx.getBeansOfType(BatchMcpPrompts.class)).isEmpty();
             assertThat(ctx.getEnvironment().getProperty("spring.ai.mcp.server.enabled")).isEqualTo("false");
         }
     }
@@ -68,6 +71,7 @@ class BatchAiToggleMatrixTest {
                 .run()) {
             assertThat(ctx.getBeansOfType(BatchReadMcpTools.class)).hasSize(1);
             assertThat(ctx.getBeansOfType(BatchMcpResources.class)).hasSize(1);
+            assertThat(ctx.getBeansOfType(BatchMcpPrompts.class)).hasSize(1);
             assertThat(ctx.getBeansOfType(BatchWriteMcpTools.class)).isEmpty();
             assertThat(ctx.getEnvironment().getProperty("spring.ai.mcp.server.enabled")).isEqualTo("true");
             assertThat(ctx.getEnvironment().getProperty("spring.ai.mcp.server.protocol")).isEqualTo("STATELESS");
@@ -87,6 +91,7 @@ class BatchAiToggleMatrixTest {
                 .run()) {
             assertThat(ctx.getBeansOfType(BatchReadMcpTools.class)).hasSize(1);
             assertThat(ctx.getBeansOfType(BatchMcpResources.class)).hasSize(1);
+            assertThat(ctx.getBeansOfType(BatchMcpPrompts.class)).hasSize(1);
             assertThat(ctx.getBeansOfType(BatchWriteMcpTools.class)).hasSize(1);
 
             BatchWriteMcpTools writeTools = ctx.getBean(BatchWriteMcpTools.class);

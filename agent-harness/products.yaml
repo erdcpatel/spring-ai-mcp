@@ -1,3 +1,19 @@
+common_mcp:
+  name: COMMON
+  display_name: Common Ops MCP (Shared)
+  base_url: http://localhost:8084
+  mcp_url: http://localhost:8084/mcp
+  role: common
+  keywords:
+    - market
+    - calendar
+    - holiday
+    - sla
+    - cutoff
+    - capability
+    - capabilities
+    - platform
+
 products:
   - name: BOND
     display_name: Fixed Income Bond

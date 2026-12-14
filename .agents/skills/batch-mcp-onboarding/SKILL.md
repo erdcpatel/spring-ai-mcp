@@ -39,3 +39,10 @@ Use this skill when:
 3. **Bound the output:** Return a `record` containing `productName`, `instanceId`, summary counts, and at most `properties.maxTradeRows()` sample rows—never full file downloads.
 4. **Write clear descriptions:** Use `@McpTool(name = "...", description = "...")` and `@McpToolParam(description = "...")` so AI agents know when and how to invoke the tool.
 5. **Verify:** Add/update tests in `common-batch-ai-starter` and run `./mvnw test`.
+
+## Engineering & Learning Principles (No Hacks)
+
+This repository is a reference PoC demonstrating **production best practices** for Spring AI MCP and agent orchestration:
+- **No brittle keyword/phrase hacks:** Use deterministic Tier 2 matching only for unambiguous product codes or batch-ID prefixes; let Tier 3 (`llm-router`) classify intent and multi-product queries (`ALL`) from product descriptions and capabilities.
+- **No REST workarounds where MCP primitives exist:** Use MCP-native `resources/read` (`batch://service/overview`) to discover metadata from MCP-enabled services; fall back to REST only for non-MCP services like `loan-service`.
+- **No hardcoded client-side runbooks:** Expose operational investigation prompts from the servers via `@McpPrompt` / `@mcp.prompt()` and fetch them dynamically with `prompts/list` + `prompts/get`.
